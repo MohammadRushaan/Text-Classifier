@@ -10,6 +10,11 @@ A supervised machine learning and transformer fine-tuning project that classifie
   - Open `week3/week3_error_analysis.ipynb` in **Google Colab** (T4 GPU runtime).
   - Run **Steps 1–4** sequentially to reproduce the loss curves, 30-error analysis, ablations, and final winning checkpoint (`./best_distilbert_w3_run5`).
 
+- **What was hard and how I fixed it:**
+  1. **Over-regularization drop (Run #3):** After seeing mild overfitting between Epoch 3 and 4 in Week 2 Run #2 (`val_loss` ticked from `1.132 → 1.137`), I stacked `label_smoothing=0.1`, stronger `weight_decay=0.05`, and a lower `lr=2e-5`. That flattened overfitting (`val_loss` held at `1.268`), **but** over-softened predictions on an already noisy dataset, dropping Macro-F1 from **54.72% → 52.28%**. *Fix:* Removed label smoothing and restored `lr=3e-5` with mild `weight_decay=0.02`.
+  2. **Under-training from batch size doubling (Run #4):** Doubling `per_device_train_batch_size` from `16` to `32` while keeping `4 epochs` cut gradient updates in half (`1,760` steps instead of `3,520`), leaving the model under-trained (`train_loss` stalled at `0.908`, Macro-F1 dropped to **52.78%**). *Fix:* Restored `batch_size=16` and extended training to **5 epochs (`4,400` steps)** so DistilBERT had enough updates to converge.
+  3. **Spurious greeting bias (26.7% of sampled errors):** Reading 30 misclassified test examples revealed that boilerplate openings like *"Dear Customer Support Team,"* were pulling *IT* and *Technical Support* tickets into `Customer Service`. *Fix:* Added a regex greeting-cleanup preprocessing step across all splits before tokenization.
+  4. **Genuine label overlap & noise (60% of sampled errors):** 16 of 30 errors (53.3%) were genuinely ambiguous across *Tech / IT / Product Support*, and 2 of 30 (6.7%) had suspected wrong ground-truth labels (e.g., medical data encryption labeled `Billing and Payments`). *Fix:* Kept `WeightedTrainer` to preserve minority-class recall and noted that **80% of errors (24/30)** had softmax confidence `< 0.55`—motivating a confidence-threshold *"Needs Human Triage"* flag for the Week 4 Gradio demo.
 ---
 
 ### Before / After Comparison (Exact Same `3,017` Held-Out Test Tickets)
